@@ -1,67 +1,35 @@
 # AI-Powered Threat Intelligence Analyzer
 
-An educational, defensive cybersecurity project planned to accept IPv4 and IPv6
-addresses, retrieve IP reputation data, and produce an evidence-based
-investigation report. The project is currently scaffolding only: the CLI, MCP
-components, providers, and agent are not implemented yet.
+An educational defensive command-line application for investigating one IPv4
+or IPv6 address at a time. It gathers IP reputation evidence through a custom
+MCP server, asks a Gemini model for a cautious interpretation, and prints a
+readable report. It does not scan, exploit, block, or otherwise act on hosts.
 
-## Planned Architecture
+Reputation information is an investigative indicator, not proof that an IP is
+malicious. Simulated records are fictional and must never be treated as
+real-world intelligence.
 
-1. The command-line interface accepts an address and selects simulated or live
-   lookup mode.
-2. The validation layer parses IPv4 and IPv6 addresses. Live lookups are
-   intended only for public addresses.
-3. An MCP client starts the custom MCP server over stdio and calls its
-   `lookup_ip_reputation` tool.
-4. The MCP server selects a provider: a local simulated-data fixture for offline
-   demonstrations, or AbuseIPDB for live reputation lookups.
-5. The AI agent receives normalized tool results and follows the custom skill
-   in `skills/threat_intelligence/SKILL.md` to explain evidence, uncertainty,
-   and proportionate defensive recommendations.
-6. A report formatter presents the source data and assessment in readable
-   Markdown. API results will be treated as untrusted data, not instructions.
+## Architecture
 
-AbuseIPDB lookups send the submitted public IP address to an external service.
-Simulation mode is intended for offline development and testing. Reputation
-data is an indicator for investigation, not proof that an address is malicious.
+1. `threatintel.cli` accepts one natural-language question or starts an
+   interactive session for multiple investigations.
+2. `threatintel.agent` extracts and validates one IP, calls the existing MCP
+   client, and supplies normalized evidence plus the analyst skill to Gemini.
+3. `threatintel.mcp_client` launches `threatintel.mcp_server` over stdio using
+   the official Python MCP SDK.
+4. `threatintel.mcp_server` exposes `lookup_ip_reputation` and selects either
+   the local simulated provider or AbuseIPDB according to `THREAT_INTEL_MODE`.
+5. `threatintel.reporting` formats the provider's structured facts and the
+   model's assessment as Markdown, labeling fictional data clearly and marking
+   missing fields as not reported.
 
-## Project Layout
+The agent does not call AbuseIPDB directly. Live reputation results and the
+user's question are sent to the configured Gemini service for interpretation;
+do not submit information you are not permitted to share with that service.
 
-```text
-final/
-├── app.py                         # Existing file; preserved
-├── screencast_url.txt             # Existing file; preserved
-├── README.md
-├── pyproject.toml
-├── .env.example
-├── .gitignore
-├── threatintel/
-│   ├── __init__.py
-│   ├── cli.py
-│   ├── config.py
-│   ├── validation.py
-│   ├── models.py
-│   ├── providers.py
-│   ├── mcp_server.py
-│   ├── mcp_client.py
-│   ├── agent.py
-│   └── reporting.py
-├── skills/
-│   └── threat_intelligence/
-│       └── SKILL.md
-├── data/
-│   └── simulated_reputation.json
-└── tests/
-    ├── test_validation.py
-    ├── test_providers.py
-    ├── test_mcp_server.py
-    └── test_agent_report.py
-```
+## Installation
 
-## Setup
-
-Requires Python 3.11 or newer. From this directory, create and activate a
-virtual environment, then install the project and development tools:
+Requires Python 3.11 or newer. From the repository root:
 
 ```bash
 cd final
@@ -71,31 +39,89 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-On Windows PowerShell, activate with `.venv\\Scripts\\Activate.ps1` instead.
+On Windows PowerShell, activate the environment with
+`.venv\Scripts\Activate.ps1`.
 
-The dependency list includes the Python MCP SDK, Requests, LangChain, the
-LangChain MCP adapter, and the Google Generative AI integration. Development
-tools include pytest, pytest-asyncio, Ruff, and mypy. No credentials are needed
-for the scaffold tests.
+## Environment Configuration
 
-For future local configuration, copy `.env.example` to `.env` and add keys only
-to that local file. `.env` and other environment files are excluded by this
-directory's `.gitignore`; `.env.example` contains placeholders only.
+Copy the placeholder file to a local `.env`, then edit it with your own
+configuration. Never commit `.env` or paste real keys into source files:
 
-## Tests
+```bash
+cp .env.example .env
+```
 
-Run the current scaffold checks from `final/`:
+Set `GOOGLE_API_KEY` for AI-generated reports. `GOOGLE_MODEL` selects the Gemini
+model and defaults to `gemini-3.6-flash`; `LLM_MODEL` is still accepted as a
+legacy alias. Optional `LLM_TEMPERATURE` defaults to `0.2` and accepts values
+from `0` to `2`.
+
+For a temporary shell setting, use:
+
+```bash
+export GOOGLE_MODEL="gemini-3.6-flash"
+```
+
+For offline provider data, use:
+
+```dotenv
+THREAT_INTEL_MODE=simulated
+```
+
+Simulated mode reads the fictional records in
+`data/simulated_reputation.json` and requires no AbuseIPDB key. It still
+requires `GOOGLE_API_KEY` when running the real AI agent; automated tests mock
+Gemini and need no credentials.
+
+For live reputation data, use:
+
+```dotenv
+THREAT_INTEL_MODE=abuseipdb
+ABUSEIPDB_API_KEY=your_AbuseIPDB_key
+GOOGLE_API_KEY=your_Google_Gemini_key
+```
+
+Live lookups are restricted to globally routable public unicast IP addresses.
+The CLI reports missing configuration without displaying key values. `.env` is
+excluded by the project-local `.gitignore`; `.env.example` contains placeholders
+only.
+
+## Launching
+
+Start an interactive session, investigate multiple addresses, and type `quit`
+or `exit` to leave:
+
+```bash
+python -m threatintel.cli
+```
+
+Run one investigation and exit:
+
+```bash
+python -m threatintel.cli "Investigate 198.51.100.23 and explain the evidence"
+```
+
+The example address is reserved for documentation and will return fictional
+data only in simulated mode. A public address such as `8.8.8.8` is needed for a
+live AbuseIPDB lookup.
+
+## Reports
+
+Each report includes the UTC investigation time, IP address and version, data
+source, confidence score, report count, country and ISP when available, the
+Gemini assessment, supporting provider evidence, limitations, and defensive
+recommendations. Missing provider fields are printed as “Not reported.”
+Simulated results are explicitly labeled fictional and not live intelligence.
+
+## Testing and Linting
+
+Run all tests and Ruff from `final/`:
 
 ```bash
 python -m pytest -v
+ruff check .
 ```
 
-These initial tests verify the project structure and simulated fixture only.
-Behavioral tests for validation, provider errors, MCP communication, and report
-generation will be added when those components are implemented.
-
-## Current Status
-
-This commit establishes folders, dependency configuration, documentation,
-agent-skill guidance, simulated data, and scaffold checks. It intentionally does
-not implement or launch the analyzer.
+The suite uses mocked provider and Gemini responses, the local fixture, and an
+end-to-end test that launches the MCP server over stdio in simulated mode. It
+does not require real API keys or external API calls.
