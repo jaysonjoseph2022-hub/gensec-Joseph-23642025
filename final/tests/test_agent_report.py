@@ -10,6 +10,7 @@ import pytest
 
 from threatintel.agent import (
     AgentInputError,
+    AgentInvestigation,
     AgentMCPError,
     AgentModelError,
     MissingGoogleAPIKeyError,
@@ -137,7 +138,8 @@ def test_agent_initializes_gemini_with_mocked_dependency(
             created.update(kwargs)
 
     monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key-not-for-logs")
-    monkeypatch.setenv("LLM_MODEL", "gemini-test-model")
+    monkeypatch.setenv("GOOGLE_MODEL", "gemini-test-model")
+    monkeypatch.delenv("LLM_MODEL", raising=False)
     monkeypatch.setenv("LLM_TEMPERATURE", "0.1")
     monkeypatch.setitem(
         __import__("sys").modules,
@@ -154,6 +156,17 @@ def test_agent_initializes_gemini_with_mocked_dependency(
         "google_api_key": "test-google-key-not-for-logs",
         "temperature": 0.1,
     }
+
+
+def test_legacy_llm_model_setting_remains_supported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GOOGLE_MODEL", raising=False)
+    monkeypatch.setenv("LLM_MODEL", "legacy-test-model")
+
+    from threatintel.config import get_llm_model_name
+
+    assert get_llm_model_name() == "legacy-test-model"
 
 
 def test_missing_google_key_has_safe_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -246,6 +259,24 @@ async def test_report_contains_requested_sections_and_simulation_disclosure() ->
     assert model.prompt is not None
     assert '"source": "simulated"' in model.prompt
     assert '"is_simulated": true' in model.prompt
+
+
+@pytest.mark.asyncio
+async def test_investigate_with_evidence_preserves_result_without_extra_lookup() -> None:
+    model = FakeModel()
+    result = _simulated_result()
+    agent, _, calls = _agent_with_fakes(model=model, result=result)
+
+    investigation = await agent.investigate_with_evidence(
+        "Assess 198.51.100.23"
+    )
+
+    assert isinstance(investigation, AgentInvestigation)
+    assert investigation.ip_address == "198.51.100.23"
+    assert investigation.ip_version == 4
+    assert investigation.reputation is result
+    assert investigation.assessment == SAMPLE_REPORT.strip()
+    assert calls == ["198.51.100.23"]
 
 
 @pytest.mark.asyncio

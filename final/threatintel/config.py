@@ -40,10 +40,16 @@ def get_google_api_key() -> str | None:
 
 
 def get_llm_model_name() -> str:
-	"""Return the configured Gemini model name, with a practical default."""
-	model_name = os.environ.get("LLM_MODEL", "gemini-2.5-flash").strip()
+	"""Return the configured Gemini model, preferring ``GOOGLE_MODEL``.
+
+	``LLM_MODEL`` remains as a backward-compatible alias for existing local
+	configuration files. New setups should use ``GOOGLE_MODEL``.
+	"""
+	model_name = os.environ.get("GOOGLE_MODEL", "").strip()
 	if not model_name:
-		raise ValueError("LLM_MODEL must contain a model name.")
+		model_name = os.environ.get("LLM_MODEL", "gemini-3.6-flash").strip()
+	if not model_name:
+		raise ValueError("GOOGLE_MODEL must contain a model name.")
 	return model_name
 
 

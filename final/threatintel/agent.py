@@ -8,7 +8,7 @@ import logging
 import re
 import sys
 from collections.abc import Callable, Mapping
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import TracebackType
 from typing import Protocol, Self
@@ -65,6 +65,17 @@ class AgentMCPError(ThreatIntelligenceAgentError):
 
 class AgentModelError(ThreatIntelligenceAgentError):
 	"""Raised when Gemini cannot generate an assessment."""
+
+
+@dataclass(frozen=True, slots=True)
+class AgentInvestigation:
+	"""One validated IP lookup and the model's interpretation of its evidence."""
+
+	question: str
+	ip_address: str
+	ip_version: int
+	reputation: ThreatIntelligenceResult
+	assessment: str
 
 
 class AsyncLanguageModel(Protocol):
@@ -173,6 +184,11 @@ class ThreatIntelligenceAgent:
 
 	async def investigate(self, question: str) -> str:
 		"""Return a readable assessment for the single IP in a natural-language question."""
+		investigation = await self.investigate_with_evidence(question)
+		return investigation.assessment
+
+	async def investigate_with_evidence(self, question: str) -> AgentInvestigation:
+		"""Return the model assessment together with its single MCP evidence result."""
 		ip_address = extract_ip_address(question)
 		try:
 			async with self._mcp_client_factory() as mcp_client:
@@ -197,7 +213,13 @@ class ThreatIntelligenceAgent:
 				"The language model could not generate the assessment. Please try again."
 			) from None
 
-		return _response_text(response)
+		return AgentInvestigation(
+			question=question,
+			ip_address=ip_address,
+			ip_version=ipaddress.ip_address(ip_address).version,
+			reputation=reputation,
+			assessment=_response_text(response),
+		)
 
 	def _create_gemini_model(self) -> AsyncLanguageModel:
 		"""Create the LangChain Gemini chat model from environment configuration."""
