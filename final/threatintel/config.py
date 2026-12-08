@@ -1,9 +1,20 @@
 """Small helpers for reading local application configuration."""
 
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from threatintel.models import ThreatIntelligenceSource
+
+_PROJECT_ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+load_dotenv(_PROJECT_ENV_FILE, override=False)
 
 ABUSEIPDB_API_KEY_ENV = "ABUSEIPDB_API_KEY"
 """Environment variable used to configure the AbuseIPDB API key."""
+
+THREAT_INTEL_MODE_ENV = "THREAT_INTEL_MODE"
+"""Environment variable that selects simulated or live reputation data."""
 
 
 def get_abuseipdb_api_key() -> str | None:
@@ -14,3 +25,19 @@ def get_abuseipdb_api_key() -> str | None:
 	"""
 	api_key = os.environ.get(ABUSEIPDB_API_KEY_ENV, "").strip()
 	return api_key or None
+
+
+def get_threat_intel_mode() -> ThreatIntelligenceSource:
+	"""Read and validate the provider mode, defaulting to offline simulation.
+
+	Set ``THREAT_INTEL_MODE=abuseipdb`` to use live AbuseIPDB lookups. The
+	default ``simulated`` mode never makes an external reputation request.
+	"""
+	mode = os.environ.get(THREAT_INTEL_MODE_ENV, "simulated").strip().lower()
+	if mode == "simulated":
+		return "simulated"
+	if mode == "abuseipdb":
+		return "abuseipdb"
+	raise ValueError(
+		"THREAT_INTEL_MODE must be either 'simulated' or 'abuseipdb'."
+	)
