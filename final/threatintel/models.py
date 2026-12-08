@@ -3,9 +3,11 @@
 from dataclasses import dataclass
 from typing import Literal
 
-
 IPAddressVersion = Literal[4, 6]
 """IP protocol version returned by the standard library's IP address parser."""
+
+ThreatIntelligenceSource = Literal["abuseipdb", "simulated"]
+"""Supported reputation-data sources."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,3 +32,17 @@ class IPValidationResult:
 	is_multicast: bool
 	is_allowed_for_live_lookup: bool
 	message: str
+
+
+@dataclass(frozen=True, slots=True)
+class ThreatIntelligenceResult:
+	"""Normalized reputation information returned by either provider."""
+
+	ip_address: str
+	abuse_confidence_score: int
+	total_reports: int
+	country_code: str | None
+	isp: str | None
+	last_reported_at: str | None
+	source: ThreatIntelligenceSource
+	is_simulated: bool
