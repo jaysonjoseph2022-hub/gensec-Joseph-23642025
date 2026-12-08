@@ -1,0 +1,26 @@
+{
+  "mode": "simulated",
+  "notice": "All values below are fabricated course-demo data, not live intelligence.",
+  "records": {
+    "198.51.100.23": {
+      "abuseConfidenceScore": 87,
+      "totalReports": 14,
+      "numDistinctUsers": 8,
+      "lastReportedAt": "2026-11-20T12:00:00+00:00",
+      "countryCode": "ZZ",
+      "usageType": "Example Network",
+      "isp": "Example Provider",
+      "domain": "example.invalid"
+    },
+    "203.0.113.42": {
+      "abuseConfidenceScore": 0,
+      "totalReports": 0,
+      "numDistinctUsers": 0,
+      "lastReportedAt": null,
+      "countryCode": "ZZ",
+      "usageType": "Example Network",
+      "isp": "Example Provider",
+      "domain": "example.invalid"
+    }
+  }
+}

@@ -1,0 +1,1 @@
+"""Planned MCP client connection; application behavior is not implemented."""
