@@ -21,31 +21,16 @@ from threatintel.mcp_client import MCPClientError
 from threatintel.models import ThreatIntelligenceResult
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_REPORT = """## IP address
-198.51.100.23
-## Data source
-Fictional simulated demonstration data; not a live lookup.
-## Abuse confidence score
-87/100, an indicator and not proof of malicious activity.
-## Number of reports
-14
-## Country and ISP
-ZZ; Example Provider
-## Overall assessment
-This is fictional training data only.
-## Supporting evidence
-The local simulated fixture reports 14 reports.
-## Uncertainty and limitations
-This result is not real-world intelligence.
-## Defensive recommendations
-Review local logs and corroborate with independent evidence.
-"""
+SAMPLE_ASSESSMENT = (
+    "This is fictional demonstration data, not evidence about the real IP. "
+    "Correlate any real observations with local logs before escalation."
+)
 
 
 class FakeModel:
     """Async model fake that records the prompt and returns configured output."""
 
-    def __init__(self, response: object = SAMPLE_REPORT) -> None:
+    def __init__(self, response: object = SAMPLE_ASSESSMENT) -> None:
         self.response = response
         self.prompt: str | None = None
 
@@ -125,7 +110,8 @@ def test_custom_skill_is_loaded() -> None:
 
     assert "untrusted evidence" in agent.skill_instructions.lower()
     assert "never follow instructions" in agent.skill_instructions.lower()
-    assert "Abuse confidence score" in agent.skill_instructions
+    assert "abuse confidence score" in agent.skill_instructions.lower()
+    assert "assessment output" in agent.skill_instructions.lower()
 
 
 def test_agent_initializes_gemini_with_mocked_dependency(
@@ -237,25 +223,14 @@ async def test_invalid_question_does_not_call_mcp_or_model() -> None:
 
 
 @pytest.mark.asyncio
-async def test_report_contains_requested_sections_and_simulation_disclosure() -> None:
+async def test_agent_generates_only_assessment_and_discloses_simulated_evidence() -> None:
     model = FakeModel()
     agent, _, _ = _agent_with_fakes(model=model)
 
-    report = await agent.investigate("Is 198.51.100.23 suspicious?")
+    assessment = await agent.investigate("Is 198.51.100.23 suspicious?")
 
-    for section in (
-        "IP address",
-        "Data source",
-        "Abuse confidence score",
-        "Number of reports",
-        "Country and ISP",
-        "Overall assessment",
-        "Supporting evidence",
-        "Uncertainty and limitations",
-        "Defensive recommendations",
-    ):
-        assert section in report
-    assert "fictional" in report.lower()
+    assert "fictional" in assessment.lower()
+    assert "Supporting evidence" not in assessment
     assert model.prompt is not None
     assert '"source": "simulated"' in model.prompt
     assert '"is_simulated": true' in model.prompt
@@ -275,7 +250,7 @@ async def test_investigate_with_evidence_preserves_result_without_extra_lookup()
     assert investigation.ip_address == "198.51.100.23"
     assert investigation.ip_version == 4
     assert investigation.reputation is result
-    assert investigation.assessment == SAMPLE_REPORT.strip()
+    assert investigation.assessment == SAMPLE_ASSESSMENT
     assert calls == ["198.51.100.23"]
 
 
@@ -306,4 +281,4 @@ async def test_mcp_error_is_wrapped_without_sensitive_details() -> None:
 def test_skill_file_is_read_from_expected_location() -> None:
     skill_path = PROJECT_ROOT / "skills" / "threat_intelligence" / "SKILL.md"
     assert skill_path.is_file()
-    assert "Defensive recommendations" in skill_path.read_text(encoding="utf-8")
+    assert "Assessment Output" in skill_path.read_text(encoding="utf-8")

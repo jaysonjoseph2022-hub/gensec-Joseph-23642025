@@ -217,8 +217,18 @@ def _raise_missing_google_key() -> FakeAgent:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+	("ip_address", "confidence_score", "ip_version"),
+	[
+		("198.51.100.23", 87, "IPv4"),
+		("2001:db8::25", 12, "IPv6"),
+	],
+)
 async def test_end_to_end_simulated_server_with_mocked_gemini(
 	monkeypatch: pytest.MonkeyPatch,
+	ip_address: str,
+	confidence_score: int,
+	ip_version: str,
 ) -> None:
 	"""Use the real CLI, agent, MCP client/server, and fixture with a fake model."""
 	monkeypatch.setenv("THREAT_INTEL_MODE", "simulated")
@@ -241,7 +251,7 @@ async def test_end_to_end_simulated_server_with_mocked_gemini(
 		),
 	)
 	status = await run_cli(
-		["Investigate 198.51.100.23"],
+		[f"Investigate {ip_address}"],
 		agent_factory=lambda: agent,
 		output_fn=outputs.append,
 		error_fn=errors.append,
@@ -250,7 +260,14 @@ async def test_end_to_end_simulated_server_with_mocked_gemini(
 	assert status == 0
 	assert not errors
 	report = outputs[-1]
-	assert "198.51.100.23" in report
+	assert ip_address in report
+	assert ip_version in report
 	assert "fictional demonstration data" in report
-	assert "87/100" in report
-	assert "Defensive recommendations" in report
+	assert f"{confidence_score}/100" in report
+	for heading in (
+		"Overall threat assessment",
+		"Supporting evidence",
+		"Limitations and uncertainty",
+		"Defensive recommendations",
+	):
+		assert report.count(f"## {heading}") == 1
