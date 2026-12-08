@@ -1,8 +1,9 @@
 {
   "mode": "simulated",
-  "notice": "All values below are fabricated course-demo data, not live intelligence.",
+  "notice": "All records below are fictional, fabricated course-demo data, not live intelligence.",
   "records": {
     "198.51.100.23": {
+      "ipAddress": "198.51.100.23",
       "abuseConfidenceScore": 87,
       "totalReports": 14,
       "numDistinctUsers": 8,
@@ -13,6 +14,7 @@
       "domain": "example.invalid"
     },
     "203.0.113.42": {
+      "ipAddress": "203.0.113.42",
       "abuseConfidenceScore": 0,
       "totalReports": 0,
       "numDistinctUsers": 0,
@@ -20,6 +22,17 @@
       "countryCode": "ZZ",
       "usageType": "Example Network",
       "isp": "Example Provider",
+      "domain": "example.invalid"
+    },
+    "2001:db8::25": {
+      "ipAddress": "2001:db8::25",
+      "abuseConfidenceScore": 12,
+      "totalReports": 2,
+      "numDistinctUsers": 2,
+      "lastReportedAt": "2026-10-10T08:30:00+00:00",
+      "countryCode": null,
+      "usageType": "Example IPv6 Network",
+      "isp": "Example IPv6 Provider",
       "domain": "example.invalid"
     }
   }
