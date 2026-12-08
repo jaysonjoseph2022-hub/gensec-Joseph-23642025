@@ -1,0 +1,23 @@
+# Keep this project's configuration despite the repository-level ignore rule.
+!pyproject.toml
+
+# Local secrets and environment configuration.
+.env
+.env.*
+!.env.example
+secrets/
+credentials.json
+token.json
+*.pem
+*.key
+
+# Python environments, caches, and build output.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+*.egg-info/

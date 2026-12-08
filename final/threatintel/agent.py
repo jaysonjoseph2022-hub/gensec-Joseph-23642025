@@ -1,0 +1,1 @@
+"""Planned AI agent integration; application behavior is not implemented."""
