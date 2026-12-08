@@ -29,7 +29,16 @@ do not submit information you are not permitted to share with that service.
 
 ## Installation
 
-Requires Python 3.11 or newer. From the repository root:
+Requires Python 3.11 or newer. On Kali Linux, install the Python tools if they
+are not already available:
+
+```bash
+sudo apt update
+sudo apt install python3 python3-pip python3-venv
+```
+
+From the course repository root, create and activate a project-local virtual
+environment, then install the application and development tools:
 
 ```bash
 cd final
@@ -86,6 +95,16 @@ The CLI reports missing configuration without displaying key values. `.env` is
 excluded by the project-local `.gitignore`; `.env.example` contains placeholders
 only.
 
+## MCP Server
+
+The MCP server is a separate process launched by the client with
+`python -m threatintel.mcp_server`. It communicates over stdio using the official
+Python MCP SDK and exposes the `lookup_ip_reputation` tool. The server selects
+the configured provider; the AI agent never calls AbuseIPDB directly. In
+simulated mode the server reads only local fixture data. In live mode it
+validates the address, then sends one lookup request to AbuseIPDB. The client
+closes the server process when its session ends.
+
 ## Launching
 
 Start an interactive session, investigate multiple addresses, and type `quit`
@@ -105,13 +124,33 @@ The example address is reserved for documentation and will return fictional
 data only in simulated mode. A public address such as `8.8.8.8` is needed for a
 live AbuseIPDB lookup.
 
+To run an explicit simulated demonstration, set the mode and start a one-shot
+question:
+
+```bash
+export THREAT_INTEL_MODE=simulated
+python -m threatintel.cli "Investigate 198.51.100.23"
+```
+
+For live mode, configure both API keys first, then use an authorized public IP:
+
+```bash
+export THREAT_INTEL_MODE=abuseipdb
+python -m threatintel.cli "Review the reputation of 8.8.8.8"
+```
+
+The command examples do not contain or set real credentials. Use the local
+`.env` file for keys rather than placing them in shell history.
+
 ## Reports
 
 Each report includes the UTC investigation time, IP address and version, data
-source, confidence score, report count, country and ISP when available, the
-Gemini assessment, supporting provider evidence, limitations, and defensive
-recommendations. Missing provider fields are printed as “Not reported.”
-Simulated results are explicitly labeled fictional and not live intelligence.
+source, confidence score, report count, country and ISP when available, a single
+Gemini-generated overall assessment, supporting provider evidence, limitations,
+and defensive recommendations. The formatter owns factual sections; Gemini
+returns only the assessment. Missing provider fields are printed as “Not
+reported.” Simulated results are explicitly labeled fictional and not live
+intelligence.
 
 ## Testing and Linting
 
@@ -125,3 +164,20 @@ ruff check .
 The suite uses mocked provider and Gemini responses, the local fixture, and an
 end-to-end test that launches the MCP server over stdio in simulated mode. It
 does not require real API keys or external API calls.
+
+## Security Considerations and Limitations
+
+- IP reputation is an indicator, not proof of malicious activity. Correlate
+   results with local logs and independent evidence.
+- Simulated records are fictional and must not be used to make decisions about
+   real addresses.
+- Live mode sends the submitted public IP to AbuseIPDB. The investigation
+   question and reputation result are also sent to the configured Gemini service
+   for interpretation; do not submit information you are not allowed to share.
+- API keys are read from environment configuration and are not printed in
+   reports or handled as report data. Keep `.env` private and untracked.
+- No real AbuseIPDB credentials are required by the test suite. Live integration
+   is verified with mocked HTTP responses unless an authorized manual test is
+   deliberately performed.
+- This project performs reputation lookups only. It does not scan, exploit,
+   block, or take action against investigated systems.

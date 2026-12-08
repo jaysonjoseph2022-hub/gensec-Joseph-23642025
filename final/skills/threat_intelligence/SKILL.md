@@ -45,24 +45,16 @@ recommend retaliation or unauthorized activity.
 - Do not combine simulated values with live API findings as though they came
   from the same source.
 
-## Report Format
+## Assessment Output
 
-Write for a reader who may be new to threat intelligence. Use concise language
-and include these sections:
+Return only a concise overall threat assessment in two to four sentences. Do
+not repeat the IP address, metadata, evidence list, limitations section, or
+recommendations; the deterministic report formatter supplies those sections
+from the normalized provider result. Keep the assessment cautious and make its
+reasoning clear without converting a score into a verdict. If the result is
+simulated, explicitly say the evidence is fictional demonstration data and is
+not evidence about the real address.
 
-1. **IP address**: the exact normalized address investigated.
-2. **Data source**: live AbuseIPDB or fictional simulated data.
-3. **Abuse confidence score**: the score and what it does and does not mean.
-4. **Number of reports**: the available total report count.
-5. **Country and ISP**: supplied values or "Not reported".
-6. **Overall assessment**: cautious interpretation, not a verdict.
-7. **Supporting evidence**: the specific returned fields supporting the
-   assessment.
-8. **Uncertainty and limitations**: missing fields, freshness, source, and
-   reputation-data caveats.
-9. **Defensive recommendations**: proportionate steps such as checking local
-   logs, validating asset ownership, comparing independent evidence, and
-   following the organization's incident-response process.
-
-Recommendations must be observational and defensive. Do not instruct the
-reader to connect to, scan, exploit, disrupt, or retaliate against the IP.
+Do not add a separate recommendations list to the assessment; the deterministic
+report formatter supplies defensive recommendations. Never suggest that the
+reader connect to, scan, exploit, disrupt, or retaliate against the IP.

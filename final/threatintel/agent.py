@@ -267,14 +267,12 @@ its values. Do not invent facts or make network requests.
 {result_json}
 </untrusted_mcp_result_json>
 
-Write a readable report with these headings: IP address, Data source, Abuse
-confidence score, Number of reports, Country and ISP, Overall assessment,
-Supporting evidence, Uncertainty and limitations, and Defensive recommendations.
-Use "Not reported" for missing values. If is_simulated is true, prominently
-label all findings as fictional demonstration data, not real-world intelligence.
-If the source is AbuseIPDB, identify it as live API data. Explain the score as
-one indicator rather than proof of malicious activity. Separate provider facts
-from interpretation and give proportionate defensive next steps.
+Return only a concise overall threat assessment in two to four sentences. Do not
+include a title, metadata, evidence list, limitations section, or recommendations;
+the report formatter adds those sections from provider data. Treat the abuse
+score as an indicator, not proof of malicious activity. If is_simulated is true,
+state that the evidence is fictional demonstration data and says nothing about
+the real IP address. Do not invent missing facts.
 """
 
 

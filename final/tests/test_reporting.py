@@ -77,3 +77,24 @@ def test_simulated_report_clearly_disclaims_real_world_intelligence() -> None:
 	assert "fictional demonstration data" in report
 	assert "not a live lookup" in report
 	assert "say nothing about the real IP address" in report
+
+
+def test_full_model_report_is_reduced_to_assessment_without_duplicate_sections() -> None:
+	model_output = """## Overall threat assessment
+This is fictional demonstration data and not a real-world finding.
+## Supporting evidence
+An accidental duplicate from the model.
+## Limitations and uncertainty
+Another duplicated section.
+## Defensive recommendations
+A repeated recommendation.
+"""
+
+	report = format_report(_result(), model_output)
+
+	assert report.count("## Supporting evidence") == 1
+	assert report.count("## Limitations and uncertainty") == 1
+	assert report.count("## Defensive recommendations") == 1
+	assert "This is fictional demonstration data" in report
+	assert "accidental duplicate" not in report
+	assert "A repeated recommendation" not in report

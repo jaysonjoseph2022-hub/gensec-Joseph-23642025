@@ -1,9 +1,15 @@
 """Format normalized threat-intelligence evidence as a readable report."""
 
 import ipaddress
+import re
 from datetime import UTC, datetime
 
 from threatintel.models import ThreatIntelligenceResult
+
+_MARKDOWN_HEADING = re.compile(r"(?m)^\s*#{1,6}\s+.+?\s*#*\s*$")
+_ASSESSMENT_HEADING = re.compile(
+	r"(?im)^\s*#{1,6}\s+overall threat assessment\s*#*\s*$"
+)
 
 
 def format_report(
@@ -31,7 +37,7 @@ def format_report(
 	country = result.country_code or "Not reported"
 	isp = result.isp or "Not reported"
 	last_reported = result.last_reported_at or "Not reported"
-	model_assessment = assessment.strip() or "No AI assessment was returned."
+	model_assessment = _assessment_only(assessment)
 
 	limitations = [
 		"An abuse confidence score and report count are indicators, not proof of malicious activity.",
@@ -86,3 +92,23 @@ def _source_label(result: ThreatIntelligenceResult) -> str:
 	if result.is_simulated or result.source == "simulated":
 		return "SIMULATED — fictional demonstration data (not a live lookup)"
 	return "AbuseIPDB live API data"
+
+
+def _assessment_only(assessment: str) -> str:
+	"""Keep generated text from duplicating deterministic report sections."""
+	text = assessment.strip()
+	if not text:
+		return "No AI assessment was returned."
+
+	headings = list(_MARKDOWN_HEADING.finditer(text))
+	if not headings:
+		return text
+
+	assessment_heading = _ASSESSMENT_HEADING.search(text)
+	if assessment_heading is None:
+		return "The model returned report sections instead of an overall assessment."
+
+	next_heading = _MARKDOWN_HEADING.search(text, assessment_heading.end())
+	end = next_heading.start() if next_heading is not None else len(text)
+	section_text = text[assessment_heading.end() : end].strip()
+	return section_text or "No AI assessment was returned."
