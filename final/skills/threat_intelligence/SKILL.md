@@ -47,7 +47,10 @@ recommend retaliation or unauthorized activity.
 
 ## Assessment Output
 
-Return only a concise overall threat assessment in two to four sentences. Do
+Begin with one qualitative label: Informational, Low, Moderate, High, or
+Insufficient evidence. Base it on all available context, including source,
+report count, and freshness; never derive it directly from the abuse confidence
+score. Follow with a concise overall assessment in two to four sentences. Do
 not repeat the IP address, metadata, evidence list, limitations section, or
 recommendations; the deterministic report formatter supplies those sections
 from the normalized provider result. Keep the assessment cautious and make its
