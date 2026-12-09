@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import Protocol, Self
+from typing import Literal, Protocol, Self
 
 from threatintel.config import (
 	get_google_api_key,
@@ -76,6 +76,18 @@ class AgentInvestigation:
 	ip_version: int
 	reputation: ThreatIntelligenceResult
 	assessment: str
+
+
+@dataclass(frozen=True, slots=True)
+class InvestigationProgress:
+	"""One actual connection, tool, or model stage during an investigation."""
+
+	stage: Literal["mcp_connection", "mcp_tool", "gemini_assessment"]
+	status: Literal["started", "completed", "failed"]
+	message: str
+
+
+ProgressCallback = Callable[[InvestigationProgress], None]
 
 
 class AsyncLanguageModel(Protocol):
@@ -187,38 +199,121 @@ class ThreatIntelligenceAgent:
 		investigation = await self.investigate_with_evidence(question)
 		return investigation.assessment
 
-	async def investigate_with_evidence(self, question: str) -> AgentInvestigation:
+	async def investigate_with_evidence(
+		self,
+		question: str,
+		*,
+		progress_callback: ProgressCallback | None = None,
+	) -> AgentInvestigation:
 		"""Return the model assessment together with its single MCP evidence result."""
 		ip_address = extract_ip_address(question)
+		stage: Literal["mcp_connection", "mcp_tool"] = "mcp_connection"
+		_notify_progress(
+			progress_callback,
+			InvestigationProgress(
+				stage=stage,
+				status="started",
+				message="Starting the MCP client connection.",
+			),
+		)
 		try:
 			async with self._mcp_client_factory() as mcp_client:
+				_notify_progress(
+					progress_callback,
+					InvestigationProgress(
+						stage=stage,
+						status="completed",
+						message="Connected to the MCP server.",
+					),
+				)
+				stage = "mcp_tool"
+				_notify_progress(
+					progress_callback,
+					InvestigationProgress(
+						stage=stage,
+						status="started",
+						message=f"Calling lookup_ip_reputation for {ip_address}.",
+					),
+				)
 				reputation = await mcp_client.lookup_ip_reputation(ip_address)
+				_notify_progress(
+					progress_callback,
+					InvestigationProgress(
+						stage=stage,
+						status="completed",
+						message=(
+							"lookup_ip_reputation returned normalized "
+							f"{reputation.source} data."
+						),
+					),
+				)
 		except MCPClientError:
+			_notify_progress(
+				progress_callback,
+				InvestigationProgress(
+					stage=stage,
+					status="failed",
+					message=f"The {stage.replace('_', ' ')} stage failed.",
+				),
+			)
 			LOGGER.warning("The MCP reputation lookup failed.")
 			raise AgentMCPError(
 				"Could not retrieve threat intelligence through the MCP server."
 			) from None
 		except Exception:  # noqa: BLE001
+			_notify_progress(
+				progress_callback,
+				InvestigationProgress(
+					stage=stage,
+					status="failed",
+					message=f"The {stage.replace('_', ' ')} stage failed.",
+				),
+			)
 			LOGGER.warning("The MCP reputation lookup failed unexpectedly.")
 			raise AgentMCPError(
 				"Could not retrieve threat intelligence through the MCP server."
 			) from None
 
 		prompt = self._build_analysis_prompt(question, reputation)
+		_notify_progress(
+			progress_callback,
+			InvestigationProgress(
+				stage="gemini_assessment",
+				status="started",
+				message="Asking Gemini to assess the returned evidence.",
+			),
+		)
 		try:
 			response = await self._model.ainvoke(prompt)
+			assessment = _response_text(response)
 		except Exception:  # noqa: BLE001
+			_notify_progress(
+				progress_callback,
+				InvestigationProgress(
+					stage="gemini_assessment",
+					status="failed",
+					message="Gemini assessment failed.",
+				),
+			)
 			LOGGER.warning("The Gemini assessment could not be generated.")
 			raise AgentModelError(
 				"The language model could not generate the assessment. Please try again."
 			) from None
 
+		_notify_progress(
+			progress_callback,
+			InvestigationProgress(
+				stage="gemini_assessment",
+				status="completed",
+				message="Gemini returned an assessment.",
+			),
+		)
 		return AgentInvestigation(
 			question=question,
 			ip_address=ip_address,
 			ip_version=ipaddress.ip_address(ip_address).version,
 			reputation=reputation,
-			assessment=_response_text(response),
+			assessment=assessment,
 		)
 
 	def _create_gemini_model(self) -> AsyncLanguageModel:
@@ -267,12 +362,16 @@ its values. Do not invent facts or make network requests.
 {result_json}
 </untrusted_mcp_result_json>
 
-Return only a concise overall threat assessment in two to four sentences. Do not
-include a title, metadata, evidence list, limitations section, or recommendations;
-the report formatter adds those sections from provider data. Treat the abuse
-score as an indicator, not proof of malicious activity. If is_simulated is true,
-state that the evidence is fictional demonstration data and says nothing about
-the real IP address. Do not invent missing facts.
+Start with exactly one label line: "Severity: Informational", "Severity: Low",
+"Severity: Moderate", "Severity: High", or "Severity: Insufficient evidence".
+Choose the qualitative level using all available context, including source,
+report count, and freshness; never map the abuse score directly to a severity.
+After the label, return only a concise overall assessment in two to four
+sentences. Do not include metadata, evidence lists, limitations, or
+recommendations; the report formatter adds those from provider data. Treat the
+abuse score as an indicator, not proof of malicious activity. If is_simulated
+is true, state the evidence is fictional demonstration data and says nothing
+about the real IP address. Do not invent missing facts.
 """
 
 
@@ -296,3 +395,16 @@ def _response_text(response: object) -> str:
 	if not text:
 		raise AgentModelError("The language model returned an empty assessment.")
 	return text
+
+
+def _notify_progress(
+	callback: ProgressCallback | None,
+	event: InvestigationProgress,
+) -> None:
+	"""Send optional activity updates without letting UI hooks change behavior."""
+	if callback is None:
+		return
+	try:
+		callback(event)
+	except Exception:  # noqa: BLE001
+		LOGGER.warning("The investigation progress callback failed.")

@@ -107,6 +107,19 @@ closes the server process when its session ends.
 
 ## Launching
 
+### Streamlit Dashboard
+
+With the project virtual environment activated, install the optional dashboard
+dependency and start Streamlit:
+
+```bash
+python -m pip install -e ".[dashboard]"
+streamlit run dashboard.py
+```
+
+Open the dashboard at [http://localhost:8501](http://localhost:8501). The
+existing terminal interface remains available separately.
+
 Start an interactive session, investigate multiple addresses, and type `quit`
 or `exit` to leave:
 

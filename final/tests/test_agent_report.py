@@ -13,6 +13,7 @@ from threatintel.agent import (
     AgentInvestigation,
     AgentMCPError,
     AgentModelError,
+    InvestigationProgress,
     MissingGoogleAPIKeyError,
     ThreatIntelligenceAgent,
     extract_ip_address,
@@ -255,6 +256,27 @@ async def test_investigate_with_evidence_preserves_result_without_extra_lookup()
 
 
 @pytest.mark.asyncio
+async def test_progress_callback_reports_actual_mcp_and_gemini_stages() -> None:
+    agent, _, calls = _agent_with_fakes()
+    events: list[InvestigationProgress] = []
+
+    await agent.investigate_with_evidence(
+        "Investigate 198.51.100.23",
+        progress_callback=events.append,
+    )
+
+    assert calls == ["198.51.100.23"]
+    assert [(event.stage, event.status) for event in events] == [
+        ("mcp_connection", "started"),
+        ("mcp_connection", "completed"),
+        ("mcp_tool", "started"),
+        ("mcp_tool", "completed"),
+        ("gemini_assessment", "started"),
+        ("gemini_assessment", "completed"),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_model_error_is_wrapped_without_sensitive_details() -> None:
     api_key = "sensitive-google-key-value"
     model = FakeModel(RuntimeError(f"request failed with {api_key}"))
@@ -270,12 +292,18 @@ async def test_model_error_is_wrapped_without_sensitive_details() -> None:
 async def test_mcp_error_is_wrapped_without_sensitive_details() -> None:
     secret = "provider-key-value"
     agent, _, calls = _agent_with_fakes(result=MCPClientError(secret))
+    events: list[InvestigationProgress] = []
 
     with pytest.raises(AgentMCPError) as error:
-        await agent.investigate("Investigate 198.51.100.23")
+        await agent.investigate_with_evidence(
+            "Investigate 198.51.100.23",
+            progress_callback=events.append,
+        )
 
     assert secret not in str(error.value)
     assert calls == ["198.51.100.23"]
+    assert events[-1].stage == "mcp_tool"
+    assert events[-1].status == "failed"
 
 
 def test_skill_file_is_read_from_expected_location() -> None:
