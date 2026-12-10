@@ -61,14 +61,14 @@ cp .env.example .env
 ```
 
 Set `GOOGLE_API_KEY` for AI-generated reports. `GOOGLE_MODEL` selects the Gemini
-model and defaults to `gemini-3.6-flash`; `LLM_MODEL` is still accepted as a
+model and defaults to `gemini-3.5-flash-lite`; `LLM_MODEL` is still accepted as a
 legacy alias. Optional `LLM_TEMPERATURE` defaults to `0.2` and accepts values
 from `0` to `2`.
 
 For a temporary shell setting, use:
 
 ```bash
-export GOOGLE_MODEL="gemini-3.6-flash"
+export GOOGLE_MODEL="gemini-3.5-flash-lite"
 ```
 
 For offline provider data, use:
