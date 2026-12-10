@@ -47,7 +47,7 @@ def get_llm_model_name() -> str:
 	"""
 	model_name = os.environ.get("GOOGLE_MODEL", "").strip()
 	if not model_name:
-		model_name = os.environ.get("LLM_MODEL", "gemini-3.6-flash").strip()
+		model_name = os.environ.get("LLM_MODEL", "gemini-3.5-flash-lite").strip()
 	if not model_name:
 		raise ValueError("GOOGLE_MODEL must contain a model name.")
 	return model_name
